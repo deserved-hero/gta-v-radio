@@ -77,10 +77,10 @@ input[type=range]{flex:1;accent-color:#fff}
 </section>
 <div class="powerwrap"><button id="power" class="power" aria-pressed="false" aria-label="Power"><span class="face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5V11"/><path d="M7.76 7.76a8 8 0 1 0 8.48 0"/></svg></span></button></div>
 <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-<button class="ver" id="ver">Version 1.5 · December 18, 2026</button>
+<button class="ver" id="ver">Version 1.6 · December 18, 2026</button>
 </main>
-<dialog id="vdlg"><h2>Version 1.5</h2><p>December 18, 2026</p>
-<ul><li>Songs and ads can load from hosted files (Supabase) via a list at the top of the file</li><li>Shows a message and skips ahead if a file can’t be loaded</li></ul>
+<dialog id="vdlg"><h2>Version 1.6</h2><p>December 18, 2026</p>
+<ul><li>Stations keep running while you’re away: tune back in and the song is where it would be by now</li><li>Turning the radio off and on works the same way</li></ul>
 <button id="vclose">Close</button></dialog>
 <audio id="audio"></audio>
 <script>
@@ -89,15 +89,15 @@ const LOGO="data:image/webp;base64,UklGRkw+AABXRUJQVlA4IEA+AACwBwGdASr0AfQBPlEmk
 // 1) Paste your Supabase public file address up to and including the bucket name, ending with a slash.
 // 2) List each station's songs and ads below. "file" is the path inside the bucket.
 // Stations with no entry here keep playing the demo tones.
-const BASE="https://xbtntwxliwkvxqqxehwm.supabase.co/storage/v1/object/public/Non-Stop%20Pop%20FM:%20Songs/";
+const BASE="https://YOUR-PROJECT.supabase.co/storage/v1/object/public/YOUR-BUCKET/";
 const MEDIA={
  "Non-Stop Pop":{
   songs:[
-   {title:"1 Thing",artist:"Amerie",file:"1 Thing.mp3"/*, cover:"1 Thing.jpg" */},
-   {title:"6 Underground - Nellee Hooper Mix",artist:"Sneaker Pimps",file:"6 Underground - Nellee Hooper Mix.mp3"}
+   {title:"Song title 1",artist:"Artist 1",file:"non-stop-pop/song1.mp3"/*, cover:"non-stop-pop/song1.jpg" */},
+   {title:"Song title 2",artist:"Artist 2",file:"non-stop-pop/song2.mp3"}
   ],
   ads:[
-   {title:"Ammu-Nation",artist:"Sponsor",file:"Ammu-Nation.mp3"}
+   {title:"Ad 1",artist:"Sponsor",file:"non-stop-pop/ad1.mp3"}
   ]
  }
 };
@@ -131,8 +131,8 @@ const shade=(hex,f)=>"#"+[1,3,5].map(i=>Math.round(parseInt(hex.substr(i,2),16)*
 STATIONS.forEach((s,i)=>{
  s.grad=s.grad||[shade(s.accent,.85),shade(s.accent,.55),shade(s.accent,.3)];
  const r=(i*7)%12;
- s.songs=["A","B","C","D","E"].map((l,j)=>({title:"Demo song "+l,artist:"Placeholder",notes:[220,277,330,392].map(f=>Math.round(f*Math.pow(2,(r+j*2)/12)))}));
- s.ads=[1,2].map(j=>({title:"Demo ad "+j,artist:"Sponsor",notes:[880*j/1.5,660*j/1.5],ad:true}));
+ s.songs=["A","B","C","D","E"].map((l,j)=>({title:"Demo song "+l,artist:"Placeholder",dur:10,notes:[220,277,330,392].map(f=>Math.round(f*Math.pow(2,(r+j*2)/12)))}));
+ s.ads=[1,2].map(j=>({title:"Demo ad "+j,artist:"Sponsor",dur:5,notes:[880*j/1.5,660*j/1.5],ad:true}));
  const m=MEDIA[s.name];
  if(m&&!BASE.includes("YOUR-")){
   const mk=(t,ad)=>({title:t.title,artist:t.artist,ad,src:BASE+encodeURI(t.file),cover:t.cover?BASE+encodeURI(t.cover):undefined});
@@ -279,41 +279,69 @@ function bag(items){
  };
 }
 const gap=()=>3+Math.floor(Math.random()*2); // ad every 3 or 4 songs
-STATIONS.forEach(s=>{s.nextSong=bag(s.songs);s.nextAd=bag(s.ads);s.untilAd=gap();});
+STATIONS.forEach(s=>{s.nextSong=bag(s.songs);s.nextAd=bag(s.ads);s.untilAd=gap();s.queue=[];s.anchor=null;});
 
-let current=null,wantOffset=false,timer=0;
-function playNext(randomStart){
- const s=tuned.st;
- if(!randomStart&&s.untilAd===0&&s.ads.length){current=s.nextAd();s.untilAd=gap();}
- else{current=s.nextSong();s.untilAd=Math.max(0,s.untilAd-1);}
- wantOffset=randomStart;
- audio.src=current.src||(current.src=tone(current.notes,current.ad?5:10));
- $("np").classList.toggle("ad",!!current.ad);
- $("kind").textContent=current.ad?"Ad break":"Now playing";
- $("title").textContent=current.title;
- $("artist").textContent=current.artist;
- $("cover").innerHTML=current.cover?`<img alt="" src="${current.cover}">`:NOTE;
- if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:current.title,artist:current.artist,album:s.name+" "+tuned.freq.toFixed(1)+" FM"});
- audio.play().catch(()=>{});
+// Every station keeps its own running schedule: a queue of upcoming tracks plus an anchor
+// ("track N was at 2:00 at this wall-clock moment"). Tuning back in works out where the
+// station would be by now, as if it had been broadcasting the whole time.
+let current=null,pend=null,timer=0;
+function trackAt(s,i){
+ while(s.queue.length<=i){
+  if(s.untilAd===0&&s.ads.length){s.queue.push(s.nextAd());s.untilAd=gap();}
+  else{s.queue.push(s.nextSong());s.untilAd=Math.max(0,s.untilAd-1);}
+ }
+ return s.queue[i];
 }
-// Radio effect: join a song already in progress, after a burst of static.
+function startTrack(s,qi,pos,random,hops=0){
+ let t=trackAt(s,qi);
+ // skip over tracks whose length is already known
+ while(!random&&t.dur&&pos>=t.dur-1){pos=Math.max(0,pos-t.dur);qi++;t=trackAt(s,qi);}
+ current=t;pend={s,qi,pos,random,hops};
+ audio.src=t.src||(t.src=tone(t.notes,t.ad?5:10));
+}
 audio.onloadedmetadata=()=>{
- if(wantOffset){wantOffset=false;
-  if(isFinite(audio.duration)&&audio.duration>4)audio.currentTime=Math.random()*audio.duration*0.8;}
+ if(!pend)return;
+ const p=pend,t=current;
+ if(isFinite(audio.duration))t.dur=audio.duration;
+ let pos=p.pos;
+ if(p.random)pos=Math.random()*(t.dur||0)*0.8; // first time on a station: join a song part-way
+ if(!p.random&&t.dur&&pos>=t.dur-1){
+  if(p.hops<40){startTrack(p.s,p.qi+1,Math.max(0,pos-t.dur),false,p.hops+1);return;}
+  pos=0;
+ }
+ pend=null;
+ try{audio.currentTime=pos;}catch(e){}
+ p.s.qi=p.qi;p.s.anchor={qi:p.qi,pos,at:Date.now()};
+ showTrack(t,p.s);
+ audio.play().catch(()=>{});
 };
+function showTrack(t,s){
+ $("np").classList.toggle("ad",!!t.ad);
+ $("kind").textContent=t.ad?"Ad break":"Now playing";
+ $("title").textContent=t.title;
+ $("artist").textContent=t.artist;
+ $("cover").innerHTML=t.cover?`<img alt="" src="${t.cover}">`:NOTE;
+ if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:s.name+" "+tuned.freq.toFixed(1)+" FM"});
+}
+function arrive(){
+ const s=tuned.st;
+ if(!s.anchor){startTrack(s,0,0,true);return;}
+ startTrack(s,s.anchor.qi,s.anchor.pos+(Date.now()-s.anchor.at)/1000,false);
+}
 function switchStation(){
  clearTimeout(timer);
- audio.pause();wantOffset=false;
+ audio.pause();pend=null;
  $("np").classList.remove("ad");
  $("kind").textContent="Tuning…";$("title").textContent="\u00a0";$("artist").textContent="\u00a0";$("cover").innerHTML=NOTE;
  staticBurst();
- timer=setTimeout(()=>playNext(true),ctx?420:200);
+ timer=setTimeout(arrive,ctx?420:200);
 }
-audio.onended=()=>playNext(false);
+audio.onended=()=>{if(started){const s=tuned.st;startTrack(s,s.qi+1,0,false);}};
 audio.onerror=()=>{ // wrong address or private bucket: say so, then move on
  if(!started||!current)return;
+ const s=tuned.st,qi=pend?pend.qi:s.qi;
  $("kind").textContent="Couldn’t load this file";
- clearTimeout(timer);timer=setTimeout(()=>playNext(false),2500);
+ clearTimeout(timer);pend=null;timer=setTimeout(()=>startTrack(s,qi+1,0,false),2500);
 };
 
 // ---- Station panel, background, favorite ----
@@ -351,7 +379,7 @@ function powerOn(){
  switchStation();
 }
 function powerOff(){
- started=false;clearTimeout(timer);audio.pause();wantOffset=false;
+ started=false;clearTimeout(timer);audio.pause();pend=null;
  $("power").setAttribute("aria-pressed","false");
  $("np").classList.remove("ad");
  $("kind").textContent="Radio off";$("title").textContent="Press power to tune in";$("artist").textContent="\u00a0";$("cover").innerHTML=NOTE;
