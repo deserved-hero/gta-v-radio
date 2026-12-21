@@ -77,10 +77,10 @@ input[type=range]{flex:1;accent-color:#fff}
 </section>
 <div class="powerwrap"><button id="power" class="power" aria-pressed="false" aria-label="Power"><span class="face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5V11"/><path d="M7.76 7.76a8 8 0 1 0 8.48 0"/></svg></span></button></div>
 <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-<button class="ver" id="ver">Version 1.8 · December 20, 2026</button>
+<button class="ver" id="ver">Version 1.9 · December 20, 2026</button>
 </main>
-<dialog id="vdlg"><h2>Version 1.8</h2><p>December 20, 2026</p>
-<ul><li>Non-Stop Pop FM: first five songs (with covers) and five ads loaded from Supabase</li><li>Supabase address now ends at “public/”; file paths start with the bucket name</li></ul>
+<dialog id="vdlg"><h2>Version 1.9</h2><p>December 20, 2026</p>
+<ul><li>Non-Stop Pop FM full lineup loaded: 38 songs with covers and 54 ads</li><li>Ads now show only their title</li></ul>
 <button id="vclose">Close</button></dialog>
 <audio id="audio"></audio>
 <script>
@@ -92,21 +92,52 @@ const LOGO="data:image/webp;base64,UklGRkw+AABXRUJQVlA4IEA+AACwBwGdASr0AfQBPlEmk
 // Stations with no entry here keep playing demo tones.
 const BASE="https://xbtntwxliwkvxqqxehwm.supabase.co/storage/v1/object/public/";
 const SONGS="Non-Stop Pop FM: Songs/",ADS="Ads/";
+// sg(title, artist[, file name if different from the title]) looks for SONGS/<name>.mp3 and a matching .jpg cover.
+// ad(title[, file name]) looks for ADS/<name>.mp3. Ads show only their title.
+const sg=(title,artist,base=title)=>({title,artist,file:SONGS+base+".mp3",cover:SONGS+base+".jpg"});
+const ad=(title,base=title)=>({title,artist:"",file:ADS+base+".mp3"});
 const MEDIA={
  "Non-Stop Pop":{
   songs:[
-   {title:"1 Thing",artist:"Amerie",file:SONGS+"1 Thing.mp3",cover:SONGS+"1 Thing.jpg"},
-   {title:"6 Underground (Nellee Hooper Mix)",artist:"Sneaker Pimps",file:SONGS+"6 Underground (Nellee Hooper Mix).mp3",cover:SONGS+"6 Underground (Nellee Hooper Mix).jpg"},
-   {title:"Adult Education",artist:"Daryl Hall & John Oates",file:SONGS+"Adult Education.mp3",cover:SONGS+"Adult Education.jpg"},
-   {title:"Alright",artist:"Jamiroquai",file:SONGS+"Alright.mp3",cover:SONGS+"Alright.jpg"},
-   {title:"Anthem",artist:"N Joi",file:SONGS+"Anthem.mp3",cover:SONGS+"Anthem.jpg"}
+   sg("1 Thing","Amerie"),sg("6 Underground (Nellee Hooper Mix)","Sneaker Pimps"),
+   sg("Adult Education","Daryl Hall & John Oates"),sg("Alright","Jamiroquai"),
+   sg("Anthem","N Joi"),sg("Applause","Lady Gaga"),
+   sg("Bad Girls","M.I.A."),sg("Cooler Than Me","Mike Posner"),
+   sg("Days Go By","Dirty Vegas"),sg("Don’t Wanna Fall in Love","Jane Child"),
+   sg("Everything She Wants","Wham!"),sg("Feel Good Inc.","Gorillaz"),
+   sg("Gimme More","Britney Spears"),sg("Glamorous (feat. Ludacris)","Fergie","Glamorous"),
+   sg("I Want It That Way","Backstreet Boys"),sg("Kids","Robbie Williams & Kylie Minogue"),
+   sg("Lady (Hear Me Tonight)","Modjo"),sg("Living in a Box","Living in a Box"),
+   sg("Me & U","Cassie"),sg("Meet Me Halfway","Black Eyed Peas"),
+   sg("Midnight City","M83"),sg("Moves Like Jagger (feat. Christina Aguilera)","Maroon 5","Moves Like Jagger"),
+   sg("Music Sounds Better With You","Stardust"),sg("On Our Own","Bobby Brown"),
+   sg("Only Girl (In the World)","Rihanna"),sg("Promises, Promises","Naked Eyes"),
+   sg("Pure Shores","All Saints"),sg("Scandalous","Mis-Teeq"),
+   sg("Send Me an Angel","Real Life"),sg("Tape Loop","Morcheeba"),
+   sg("Tell It to My Heart","Taylor Dayne"),sg("Tennis Court","Lorde"),
+   sg("The Rhythm of the Night","Corona"),sg("The Time Is Now","Moloko"),
+   sg("Wait (feat. Kym Mazelle & Robert Howard)","The Blow Monkeys"),sg("West End Girls","Pet Shop Boys"),
+   sg("With Every Heartbeat","Kleerup & Robyn"),sg("Work (Freemasons Club Mix)","Kelly Rowland")
   ],
   ads:[
-   {title:"Ammu-Nation",artist:"Sponsor",file:ADS+"Ammu-Nation.mp3"},
-   {title:"Blaine County Savings Bank",artist:"Sponsor",file:ADS+"Blaine County Savings Bank.mp3"},
-   {title:"Car Charity",artist:"Sponsor",file:ADS+"Car Charity.mp3"},
-   {title:"Cloud Computing",artist:"Sponsor",file:ADS+"Cloud Computing.mp3"},
-   {title:"Crevis",artist:"Sponsor",file:ADS+"Crevis-1.mp3"}
+   ad("Ammu-Nation"),ad("Blaine County Savings Bank"),ad("Car Charity"),
+   ad("Cloud Computing"),ad("Crevis","Crevis-1"),ad("Crevis","Crevis-2"),
+   ad("Don’s Country Store"),ad("Economic Recovery Group"),ad("Ego Chaser"),
+   ad("Electrotoke"),ad("Epsilon Program","Epsilon Program-1"),ad("Epsilon Program","Epsilon Program-2"),
+   ad("Fleeca","Fleeca-1"),ad("Fleeca","Fleeca 2"),ad("Flow"),
+   ad("Floyd’s Scrap Metal Emporium"),ad("Fly US","Fly US-1"),ad("Fly US","Fly US-2"),
+   ad("Fly US","Fly US-3"),ad("Gastro Band"),ad("Grand Senora Desert"),
+   ad("Hammerstein & Faust"),ad("Jay’s Bail Bonds"),ad("Jock Cranley For Governor","Jock Cranley For Governor-1"),
+   ad("Jock Cranley For Governor","Jock Cranley For Governor-2"),ad("Lombank"),ad("Los Santos Benders","Los Santos Benders-1"),
+   ad("Los Santos Benders","Los Santos Benders-2"),ad("Los Santos Chamber of Commerce"),ad("Ovine Human Resources Academy"),
+   ad("Pontius Advanced Hand Sanitizer"),ad("Pride Not Prejudice","Pride Not Prejudice-1"),ad("Pride Not Prejudice","Pride Not Prejudice-2"),
+   ad("Prison Industrial Complex"),ad("Proposition 14"),ad("Proposition 43"),
+   ad("Proposition 45"),ad("Proposition 208","Proposition 208 (Medical Cocaine)-1"),ad("Proposition 208","Proposition 208 (Medical Cocaine)-2"),
+   ad("Queensbury Boxing Club"),ad("Race to Pluto"),ad("Rehab Island"),
+   ad("San Andreas Flight School"),ad("San Andreas Lobotomy"),ad("San Andreas Water & Power"),
+   ad("Smoked Dreams"),ad("Stop Paying Your Mortgage"),ad("The Grain of Truth"),
+   ad("U Tool"),ad("Unlock the Power"),ad("Up & at ‘Em","Up and at ‘Em"),
+   ad("Windsor Real Estate","Windsor Real Estate-1"),ad("Windsor Real Estate","Windsor Real Estate-2"),ad("Wiz Wireless")
   ]
  }
 };
@@ -358,7 +389,7 @@ function showTrack(t,s){
  $("np").classList.toggle("ad",!!t.ad);
  $("kind").textContent=t.ad?"Ad break":"Now playing";
  $("title").textContent=t.title;
- $("artist").textContent=t.artist;
+ $("artist").textContent=t.artist||"\u00a0";
  $("cover").innerHTML=t.cover?`<img alt="" src="${t.cover}">`:NOTE;
  if("mediaSession" in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:s.name+" "+tuned.freq.toFixed(1)+" FM"});
 }
